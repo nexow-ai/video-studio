@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Video Studio</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f7f9,#12151b);--panel:light-dark(#fff,#1a1f28);--line:light-dark(#dde1e8,#2c3340);--ink:light-dark(#1a2030,#e4e8f0);--soft:light-dark(#5a6478,#98a2b6);--accent:light-dark(#1f5fd6,#7fa8ff);--on:light-dark(#fff,#0d1420);--bad:light-dark(#b3261e,#ff9d94)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh}
+nav{border-right:1px solid var(--line);background:var(--panel);padding:20px 12px}
+h1{font-size:17px;margin:0 8px 16px}h2{font-size:22px;margin:0}h3{font-size:16px;margin:0}
+main{padding:24px 32px;max-width:1040px;width:100%;display:grid;gap:20px;align-content:start}
+button,input,textarea,select{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:7px 14px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}button:disabled{opacity:.5;cursor:default}
+button.main{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+nav button{display:block;width:100%;text-align:left;border-color:transparent;background:none;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis}
+nav button[aria-current=true]{background:var(--bg);font-weight:600}
+input,textarea,select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 10px}
+textarea{resize:vertical;field-sizing:content;min-height:2.6em}
+label{display:grid;gap:4px;font-size:13px;color:var(--soft)}label input,label textarea,label select{font-size:15px;color:var(--ink)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;display:grid;gap:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.push{margin-left:auto}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+video{width:100%;border-radius:8px;background:#000;aspect-ratio:16/9}
+.scene{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:18px;align-items:start}
+.beat{display:grid;gap:6px;padding-left:12px;border-left:2px solid var(--line)}
+.code{font:13px/1.45 ui-monospace,monospace}
+.soft{color:var(--soft);font-size:13px}.bad{color:var(--bad);white-space:pre-wrap;overflow-wrap:anywhere}
+#log{max-height:260px;overflow:auto;margin:0;padding:0;list-style:none;font-size:14px}
+#log li{display:grid;grid-template-columns:80px 110px 1fr;gap:10px;padding:3px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+@media(max-width:800px){body{grid-template-columns:1fr}nav{border-right:0;border-bottom:1px solid var(--line)}.scene,.two{grid-template-columns:1fr}main{padding:20px 16px}}
+</style>
+</head>
+<body>
+<nav aria-label="Projects"><h1>Video Studio</h1><div id="projects"></div><button id="add">+ New project</button></nav>
+<main>
+  <p id="error" class="bad" role="alert" hidden></p>
+
+  <form id="new" class="panel" hidden>
+    <h2>New project</h2>
+    <label>Name<input name="name" required pattern="[a-z0-9][a-z0-9\-]{0,39}" title="Lowercase letters, digits and dashes" placeholder="create-a-project"></label>
+    <label>Brief: what should the video teach, to whom, and how long should it be?<textarea name="brief" required rows="4"></textarea></label>
+    <div class="two">
+      <label>App address (use a test or staging app)<input name="url" type="url" placeholder="http://localhost:3000"></label>
+      <label>ElevenLabs voice ID<input name="voice_id"></label>
+    </div>
+    <div class="row"><button class="main">Create project</button></div>
+  </form>
+
+  <div id="project" hidden style="display:grid;gap:20px">
+    <div class="row"><h2 id="name"></h2>
+      <span class="row push"><button id="stop">Stop</button><button id="render">Render changes</button><button id="make" class="main">Make video</button></span></div>
+    <section class="panel" id="progress" aria-label="Progress" hidden><ul id="log" role="log" tabindex="0"></ul></section>
+    <section class="panel" id="result" aria-label="Finished video" hidden><video id="video" controls preload="metadata"></video>
+      <div class="row"><a id="mp4" download>Download video</a><a id="srt" download>Download captions</a></div></section>
+    <details class="panel"><summary>Settings</summary>
+      <form id="config" style="display:grid;gap:14px;margin-top:14px">
+        <label>Brief<textarea name="brief" required rows="3"></textarea></label>
+        <div class="two">
+          <label>App address<input name="url" type="url"></label>
+          <label>ElevenLabs voice ID<input name="voice_id"></label>
+          <label>Higgsfield limit per run, USD<input name="budget_usd" type="number" min="0.01" step="0.01" required></label>
+          <label>Claude limit per request, USD<input name="claude_budget_usd" type="number" min="0.01" step="0.01" required></label>
+          <label>Presenter made by<select name="provider"><option value="elevenlabs">ElevenLabs (lip-synced)</option><option value="higgsfield">Higgsfield (lip-sync not guaranteed)</option></select></label>
+          <label>Presenter limit, seconds<input name="max_seconds" type="number" min="1" required></label>
+          <label>Presenter picture, file in the project folder<input name="image" placeholder="Leave empty to generate one"></label>
+        </div>
+        <div class="row"><button>Save settings</button></div>
+      </form></details>
+    <section id="board" style="display:grid;gap:14px" aria-label="Storyboard"></section>
+    <div class="row" id="saverow" hidden><button id="save" class="main">Save storyboard</button><span id="dirty" class="soft" role="status"></span></div>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let name = '', state = null, board = null, stream = null;
+
+// All text goes in through textContent or value, never as HTML.
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k in e ? (e[k] = v) : e.setAttribute(k, v);
+  e.append(...kids);
+  return e;
+}
+function show(err) { $('error').hidden = !err; $('error').textContent = err ? err.message || err : ''; if (err) $('error').scrollIntoView({ block: 'nearest' }); }
+async function api(method, path, body) {
+  const r = await fetch('/api/projects' + path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body && JSON.stringify(body) });
+  const text = await r.text();
+  if (!r.ok) { let m = text; try { m = JSON.parse(text).error; } catch {} throw new Error(m); }
+  return text ? JSON.parse(text) : null;
+}
+const safely = (f) => async (ev) => { ev?.preventDefault?.(); show(); try { await f(ev); } catch (e) { show(e); } };
+
+async function projects() {
+  const names = await api('GET', '');
+  $('projects').replaceChildren(...names.map((n) => el('button', { textContent: n, onclick: safely(() => open(n)), 'aria-current': String(n === name) })));
+  return names;
+}
+function dirty(on) { $('dirty').textContent = on ? 'Unsaved changes' : ''; $('render').disabled = $('make').disabled = on || state.running; }
+
+async function open(n) {
+  if ($('dirty').textContent && n !== name && !confirm('Leave without saving the storyboard?')) return;
+  name = n;
+  stream?.close();
+  $('new').hidden = true; $('project').hidden = false; $('name').textContent = n; $('progress').hidden = true;
+  await Promise.all([projects(), refresh()]);
+  if (state.running) follow();
+}
+
+async function refresh() {
+  state = await api('GET', '/' + name);
+  board = state.storyboard || null;
+  const f = $('config').elements, c = state.config;
+  for (const k of ['brief', 'url', 'voice_id', 'budget_usd', 'claude_budget_usd']) f[k].value = c[k] ?? '';
+  for (const k of ['provider', 'max_seconds', 'image']) f[k].value = c.presenter[k] ?? '';
+  const src = (file) => `/api/projects/${name}/out/${file}?v=${state.files[file]}`;
+  $('result').hidden = !state.files['video.mp4'];
+  if (state.files['video.mp4']) { $('video').src = $('mp4').href = src('video.mp4'); $('srt').href = src('video.srt'); }
+  $('stop').hidden = !state.running;
+  $('render').hidden = !board; $('saverow').hidden = !board;
+  $('board').replaceChildren(...(board ? board.scenes.map((s) => scene(s, src)) : [el('p', { className: 'soft', textContent: 'No storyboard yet. Make video lets Claude explore the app and write one.' })]));
+  dirty(false);
+  if (state.problem) show(state.problem);
+}
+
+function scene(s, src) {
+  const recorded = ['web', 'terminal', 'desktop'].includes(s.kind);
+  const edit = (label, obj, key, tag = 'textarea') => el('label', {}, label, el(tag, { value: obj[key] || '', oninput: (e) => { obj[key] = e.target.value; dirty(true); } }));
+  const left = el('div', { style: 'display:grid;gap:14px' },
+    el('div', { className: 'row' }, el('h3', { textContent: s.id }), el('span', { className: 'soft', textContent: s.kind }),
+      ...(recorded ? [el('button', { className: 'push', textContent: 'Record again', disabled: state.running, onclick: safely(() => run('render', s.id)) })] : [])),
+    edit('Title on screen', s, 'title', 'input'));
+  if (s.kind === 'clip') left.append(edit('What the clip shows', s, 'prompt'));
+  if (s.kind === 'web') left.append(edit('First page', s, 'url', 'input'));
+  s.beats.forEach((b, i) => {
+    const beat = el('div', { className: 'beat' }, edit('Narration ' + (i + 1), b, 'say'));
+    if (recorded) {
+      const box = el('textarea', { className: 'code', spellcheck: false, value: (b.do || []).map((d) => JSON.stringify(d)).join('\n'),
+        oninput: (e) => {
+          dirty(true);
+          try { b.do = e.target.value.split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l)); e.target.setCustomValidity(''); }
+          catch { e.target.setCustomValidity(`Scene ${s.id}, beat ${i + 1}: each line must be one action in JSON.`); }
+        } });
+      beat.append(el('details', {}, el('summary', { className: 'soft', textContent: `Actions (${(b.do || []).length})` }), el('label', {}, 'One action per line', box)));
+    }
+    left.append(beat);
+  });
+  const file = `scenes/${s.id}.mp4`;
+  const right = state.files[file] ? el('video', { controls: true, preload: 'metadata', src: src(file), 'aria-label': 'Preview of ' + s.id }) : el('p', { className: 'soft', textContent: 'Not rendered yet' });
+  return el('article', { className: 'panel scene' }, left, right);
+}
+
+async function run(mode, redo = '') {
+  if ($('dirty').textContent) throw new Error('Save the storyboard first.');
+  await api('POST', `/${name}/run`, { mode, redo });
+  state.running = true; $('stop').hidden = false; dirty(false);
+  for (const b of $('board').querySelectorAll('button')) b.disabled = true;
+  follow();
+}
+function follow() {
+  stream?.close();
+  $('progress').hidden = false; $('log').replaceChildren();
+  const s = stream = new EventSource(`/api/projects/${name}/events`);
+  s.onopen = () => $('log').replaceChildren(); // a reconnect replays the run from the start
+  s.onmessage = (m) => {
+    const e = JSON.parse(m.data), log = $('log'), end = log.scrollTop + log.clientHeight > log.scrollHeight - 30;
+    log.append(el('li', { className: e.error ? 'bad' : '' }, el('span', { textContent: e.stage }), el('span', { className: 'soft', textContent: e.scene || '' }), el('span', { textContent: e.message })));
+    if (end) log.scrollTop = log.scrollHeight;
+  };
+  s.addEventListener('end', safely(async () => { s.close(); await refresh(); }));
+}
+
+$('add').onclick = () => { $('new').hidden = false; $('project').hidden = true; $('new').elements.name.focus(); };
+$('new').onsubmit = safely(async (ev) => {
+  const f = ev.target.elements;
+  await api('POST', '', { name: f.name.value, config: { brief: f.brief.value, url: f.url.value, voice_id: f.voice_id.value } });
+  const n = f.name.value; ev.target.reset(); await open(n);
+});
+$('config').onsubmit = safely(async (ev) => {
+  if ($('dirty').textContent) throw new Error('Save the storyboard first.');
+  const f = ev.target.elements, c = structuredClone(state.config);
+  Object.assign(c, { brief: f.brief.value, url: f.url.value, voice_id: f.voice_id.value, budget_usd: +f.budget_usd.value, claude_budget_usd: +f.claude_budget_usd.value });
+  Object.assign(c.presenter, { provider: f.provider.value, max_seconds: +f.max_seconds.value, image: f.image.value });
+  await api('PUT', `/${name}/config`, c); await refresh();
+});
+$('save').onclick = safely(async () => {
+  for (const t of $('board').querySelectorAll('.code')) if (!t.checkValidity()) { t.closest('details').open = true; throw new Error(t.validationMessage); }
+  await api('PUT', `/${name}/storyboard`, board); await refresh();
+});
+$('make').onclick = safely(() => { if (!board || confirm('Claude will write a new storyboard and replace this one. Continue?')) return run('make'); });
+$('render').onclick = safely(() => run('render'));
+$('stop').onclick = safely(() => api('POST', `/${name}/stop`));
+window.onbeforeunload = (e) => { if ($('dirty').textContent) e.preventDefault(); };
+projects().then((n) => (n.length ? open(n[0]) : $('add').click())).catch(show);
+</script>
+</body>
+</html>
